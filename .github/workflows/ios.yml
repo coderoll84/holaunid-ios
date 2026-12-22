@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15          # Mac con Apple silicon y Xcode, gratis en repositorios públicos
+    runs-on: macos-15-intel    # Mac Intel: la cola de Apple silicon no asignaba máquina
     steps:
       - uses: actions/checkout@v4
 
