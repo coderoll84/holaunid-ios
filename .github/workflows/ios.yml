@@ -1,0 +1,49 @@
+name: Compilar app iOS y tomar capturas
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15          # Mac con Apple silicon y Xcode, gratis en repositorios públicos
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Mostrar versión de Xcode
+        run: xcodebuild -version
+
+      - name: Instalar XcodeGen y generar el proyecto .xcodeproj
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Compilar para el simulador de iOS
+        run: |
+          xcodebuild -project HolaUnid.xcodeproj -scheme HolaUnid \
+            -sdk iphonesimulator -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+
+      - name: Ejecutar en el simulador y tomar capturas
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
+          echo "Simulador: $UDID"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/HolaUnid.app
+          mkdir -p capturas
+          xcrun simctl launch "$UDID" com.oscarlopez.holaunid
+          sleep 8
+          xcrun simctl io "$UDID" screenshot capturas/01_pantalla_principal.png
+          xcrun simctl terminate "$UDID" com.oscarlopez.holaunid
+          xcrun simctl launch "$UDID" com.oscarlopez.holaunid -demo
+          sleep 8
+          xcrun simctl io "$UDID" screenshot capturas/02_saludo.png
+
+      - name: Publicar capturas como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-ios
+          path: capturas/
